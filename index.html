@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distance Calculator - Doori Napo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(90deg, #1e293b, #0f172a);
+    padding: 14px 18px;
+    border-bottom: 2px solid #334155;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    color: #38bdf8;
+  }
+  header p {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .top-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #38bdf8;
+    color: #0f172a;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: 0.2s;
+  }
+  button:hover { background: #0ea5e9; }
+  button.secondary {
+    background: #334155;
+    color: #e2e8f0;
+  }
+  button.secondary:hover { background: #475569; }
+  #map {
+    flex: 1;
+    width: 100%;
+  }
+  .panel {
+    background: #1e293b;
+    padding: 14px 18px;
+    border-top: 2px solid #334155;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .info-box {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 14px;
+    min-width: 150px;
+    flex: 1;
+  }
+  .info-box .label {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .info-box .value {
+    font-size: 0.95rem;
+    color: #f1f5f9;
+    font-weight: 600;
+    margin-top: 3px;
+    word-break: break-word;
+  }
+  .distance-box .value {
+    color: #4ade80;
+    font-size: 1.4rem;
+  }
+  select {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  .badge {
+    display: inline-block;
+    background: #38bdf8;
+    color: #0f172a;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-right: 6px;
+  }
+  .badge.end { background: #f87171; }
+  #statusMsg {
+    font-size: 0.8rem;
+    color: #fbbf24;
+    padding: 0 18px 8px;
+  }
+  @media (max-width: 700px) {
+    .panel { flex-direction: column; align-items: stretch; }
+    .info-box { min-width: unset; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📍 Distance Calculator</h1>
+    <p>Map par click karke Start aur End point set karein</p>
+  </div>
+  <div class="top-controls">
+    <button id="useLocationBtn">📌 Meri Location (Start)</button>
+    <button class="secondary" id="resetBtn">🔄 Reset</button>
+  </div>
+</header>
+
+<div id="statusMsg"></div>
+
+<div id="map"></div>
+
+<div class="panel">
+  <div class="info-box">
+    <div class="label"><span class="badge">Start</span></div>
+    <div class="value" id="startName">Map par click karein</div>
+  </div>
+  <div class="info-box">
+    <div class="label"><span class="badge end">End</span></div>
+    <div class="value" id="endName">Map par click karein</div>
+  </div>
+  <div class="info-box distance-box">
+    <div class="label">Doori (Distance)</div>
+    <div class="value" id="distanceVal">-- km</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Mode</div>
+    <select id="modeSelect">
+      <option value="4.5">🚶 Walking (4.5 km/h)</option>
+      <option value="15">🚲 Cycling (15 km/h)</option>
+      <option value="40" selected>🚗 Car (40 km/h city)</option>
+      <option value="60">🏍️ Bike (60 km/h)</option>
+    </select>
+  </div>
+  <div class="info-box">
+    <div class="label">Anumanit Samay (Est. Time)</div>
+    <div class="value" id="timeVal">--</div>
+  </div>
+</div>
+
+<script>
+  const map = L.map('map').setView([28.6139, 77.2090], 5); // default India view
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  let startMarker = null;
+  let endMarker = null;
+  let line = null;
+
+  const startNameEl = document.getElementById('startName');
+  const endNameEl = document.getElementById('endName');
+  const distanceValEl = document.getElementById('distanceVal');
+  const timeValEl = document.getElementById('timeVal');
+  const statusMsg = document.getElementById('statusMsg');
+  const modeSelect = document.getElementById('modeSelect');
+
+  function setStatus(msg, isError) {
+    statusMsg.textContent = msg;
+    statusMsg.style.color = isError ? '#f87171' : '#fbbf24';
+    if (msg) setTimeout(() => { statusMsg.textContent = ''; }, 4000);
+  }
+
+  // Reverse geocode using OpenStreetMap Nominatim (free, no key)
+  async function getPlaceName(lat, lng) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`);
+      const data = await res.json();
+      if (data && data.display_name) {
+        // shorten it a bit - take first 3 comma parts
+        const parts = data.display_name.split(',').map(p => p.trim());
+        return parts.slice(0, 3).join(', ');
+      }
+      return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    } catch (e) {
+      return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    }
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371; // km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  }
+
+  function updateCalculations() {
+    if (startMarker && endMarker) {
+      const p1 = startMarker.getLatLng();
+      const p2 = endMarker.getLatLng();
+      const dist = haversineKm(p1.lat, p1.lng, p2.lat, p2.lng);
+      distanceValEl.textContent = dist.toFixed(2) + ' km';
+
+      const speed = parseFloat(modeSelect.value);
+      const hours = dist / speed;
+      const totalMinutes = hours * 60;
+      let timeStr = '';
+      if (totalMinutes < 60) {
+        timeStr = Math.round(totalMinutes) + ' minute';
+      } else {
+        const h = Math.floor(totalMinutes / 60);
+        const m = Math.round(totalMinutes % 60);
+        timeStr = h + ' ghanta ' + (m > 0 ? m + ' minute' : '');
+      }
+      timeValEl.textContent = timeStr;
+
+      if (line) map.removeLayer(line);
+      line = L.polyline([p1, p2], { color: '#4ade80', weight: 3, dashArray: '6,6' }).addTo(map);
+      map.fitBounds(line.getBounds(), { padding: [40, 40] });
+    } else {
+      distanceValEl.textContent = '-- km';
+      timeValEl.textContent = '--';
+    }
+  }
+
+  modeSelect.addEventListener('change', updateCalculations);
+
+  map.on('click', async function(e) {
+    const { lat, lng } = e.latlng;
+
+    if (!startMarker) {
+      startMarker = L.marker([lat, lng], { draggable: true })
+        .addTo(map)
+        .bindPopup('Start Point').openPopup();
+      startNameEl.textContent = 'Location dhoondh rahe hain...';
+      const name = await getPlaceName(lat, lng);
+      startNameEl.textContent = name;
+
+      startMarker.on('dragend', async function() {
+        const pos = startMarker.getLatLng();
+        startNameEl.textContent = 'Location dhoondh rahe hain...';
+        startNameEl.textContent = await getPlaceName(pos.lat, pos.lng);
+        updateCalculations();
+      });
+
+    } else if (!endMarker) {
+      endMarker = L.marker([lat, lng], { draggable: true, icon: L.icon({
+        iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+        iconSize: [25, 41], iconAnchor: [12, 41]
+      })})
+        .addTo(map)
+        .bindPopup('End Point').openPopup();
+      endNameEl.textContent = 'Location dhoondh rahe hain...';
+      const name = await getPlaceName(lat, lng);
+      endNameEl.textContent = name;
+
+      endMarker.on('dragend', async function() {
+        const pos = endMarker.getLatLng();
+        endNameEl.textContent = 'Location dhoondh rahe hain...';
+        endNameEl.textContent = await getPlaceName(pos.lat, pos.lng);
+        updateCalculations();
+      });
+
+      updateCalculations();
+    } else {
+      setStatus('Pehle Reset karein naye points ke liye.', false);
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+    if (endMarker) { map.removeLayer(endMarker); endMarker = null; }
+    if (line) { map.removeLayer(line); line = null; }
+    startNameEl.textContent = 'Map par click karein';
+    endNameEl.textContent = 'Map par click karein';
+    distanceValEl.textContent = '-- km';
+    timeValEl.textContent = '--';
+  });
+
+  document.getElementById('useLocationBtn').addEventListener('click', function() {
+    if (!navigator.geolocation) {
+      setStatus('Geolocation is browser me supported nahi hai.', true);
+      return;
+    }
+    setStatus('Location fetch ho rahi hai...', false);
+    navigator.geolocation.getCurrentPosition(async function(pos) {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+
+      if (startMarker) map.removeLayer(startMarker);
+      startMarker = L.marker([lat, lng], { draggable: true })
+        .addTo(map).bindPopup('Start Point (Aapki Location)').openPopup();
+      map.setView([lat, lng], 13);
+
+      startNameEl.textContent = 'Location dhoondh rahe hain...';
+      startNameEl.textContent = await getPlaceName(lat, lng);
+
+      startMarker.on('dragend', async function() {
+        const p = startMarker.getLatLng();
+        startNameEl.textContent = 'Location dhoondh rahe hain...';
+        startNameEl.textContent = await getPlaceName(p.lat, p.lng);
+        updateCalculations();
+      });
+
+      updateCalculations();
+    }, function(err) {
+      setStatus('Location access allow nahi hui. Manually map par click karein.', true);
+    });
+  });
+</script>
+
+</body>
+</html>
