@@ -7,34 +7,664 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
+  :root {
+    --bg: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-box: #0f172a;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dark: #0ea5e9;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+  }
+  body.light {
+    --bg: #f1f5f9;
+    --bg-panel: #ffffff;
+    --bg-box: #f8fafc;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --text-dim: #475569;
+    --accent: #0284c7;
+    --accent-dark: #0369a1;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: 'Segoe UI', Roboto, Arial, sans-serif;
-    background: #0f172a;
-    color: #e2e8f0;
-    height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
     display: flex;
     flex-direction: column;
+    transition: background 0.3s, color 0.3s;
   }
   header {
-    background: linear-gradient(90deg, #1e293b, #0f172a);
+    background: var(--bg-panel);
     padding: 14px 18px;
-    border-bottom: 2px solid #334155;
+    border-bottom: 2px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
   }
-  header h1 {
-    font-size: 1.15rem;
-    color: #38bdf8;
+  header h1 { font-size: 1.15rem; color: var(--accent); }
+  header p { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
+  .top-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: 0.2s;
+    white-space: nowrap;
   }
-  header p {
-    font-size: 0.8rem;
-    color: #94a3b8;
-    margin-top: 2px;
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: var(--border); color: var(--text); }
+  button.secondary:hover { filter: brightness(1.15); }
+  button.small { padding: 4px 9px; font-size: 0.72rem; border-radius: 6px; }
+  button.danger { background: var(--red); color: #fff; }
+  #map { flex: 1; width: 100%; min-height: 300px; }
+  .panel {
+    background: var(--bg-panel);
+    padding: 14px 18px;
+    border-top: 2px solid var(--border);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: center;
   }
+  .panel h2 { font-size: 0.95rem; width: 100%; }
+  .info-box {
+    background: var(--bg-box);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    min-width: 140px;
+    flex: 1;
+  }
+  .info-box .label { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-box .value { font-size: 0.92rem; color: var(--text); font-weight: 600; margin-top: 3px; word-break: break-word; }
+  .distance-box .value { color: var(--green); font-size: 1.3rem; }
+  select {
+    background: var(--bg-box);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+  }
+  .badge { display: inline-block; font-size: 0.62rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-right: 6px; background: var(--accent); color: #fff; }
+  #statusMsg { font-size: 0.78rem; color: var(--yellow); padding: 0 18px 6px; min-height: 16px; }
+  .waypoint-list { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .waypoint-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg-box); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.8rem;
+  }
+  .waypoint-item .wp-name { flex: 1; margin: 0 8px; }
+  .history-list { width: 100%; display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
+  .history-item {
+    background: var(--bg-box); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.76rem;
+    display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  #speedCanvas { background: var(--bg-box); border: 1px solid var(--border); border-radius: 8px; width: 100%; max-width: 100%; height: 90px; }
+  .checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+  .arrival-banner {
+    display: none; background: var(--green); color: #0f172a; text-align: center; padding: 10px; font-weight: 700; font-size: 0.9rem;
+  }
+  @media (max-width: 700px) {
+    .panel { flex-direction: column; align-items: stretch; }
+    .info-box { min-width: unset; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📍 Distance Calculator</h1>
+    <p>Map par click karke waypoints add karein — doori, samay, live tracking sab ek jagah</p>
+  </div>
+  <div class="top-controls">
+    <button id="themeToggle" class="secondary">🌙 Theme</button>
+    <button id="unitToggle" class="secondary">📏 KM</button>
+    <button id="useLocationBtn">📌 Meri Location</button>
+    <button class="secondary" id="resetBtn">🔄 Reset</button>
+  </div>
+</header>
+
+<div id="arrivalBanner" class="arrival-banner">🎉 Aap apni manzil ke pass pahuch gaye hain!</div>
+<div id="statusMsg"></div>
+
+<div id="map"></div>
+
+<div class="panel">
+  <h2>🧭 Waypoints (Ek se zyada stop add karo)</h2>
+  <div style="width:100%; display:flex; gap:8px; flex-wrap:wrap;">
+    <button id="addWaypointModeBtn">➕ Map Par Click Karke Waypoint Add Karo</button>
+    <button class="secondary small" id="clearWaypointsBtn">🗑️ Sab Waypoints Hatao</button>
+  </div>
+  <div class="waypoint-list" id="waypointList"></div>
+</div>
+
+<div class="panel">
+  <div class="info-box distance-box">
+    <div class="label">Total Doori (Sequential)</div>
+    <div class="value" id="distanceVal">-- km</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Mode</div>
+    <select id="modeSelect">
+      <option value="4.5">🚶 Walking (4.5 km/h)</option>
+      <option value="15">🚲 Cycling (15 km/h)</option>
+      <option value="40" selected>🚗 Car (40 km/h city)</option>
+      <option value="60">🏍️ Bike (60 km/h)</option>
+    </select>
+  </div>
+  <div class="info-box">
+    <div class="label">Anumanit Samay</div>
+    <div class="value" id="timeVal">--</div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <button class="secondary" id="exportGpxBtn">⬇️ GPX Export</button>
+    <button class="secondary" id="shareBtn">📤 Share Route</button>
+  </div>
+</div>
+
+<div class="panel" style="border-top: 2px solid var(--green);">
+  <div style="width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <h2 style="color:var(--green);">🚀 Live Travel Tracking</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="liveTrackBtn">▶️ Live Tracking Shuru Karein</button>
+      <button class="secondary" id="exportLiveGpxBtn">⬇️ Track GPX</button>
+    </div>
+  </div>
+  <div class="checkbox-row">
+    <input type="checkbox" id="arrivalAlertCheck">
+    <label for="arrivalAlertCheck">🔔 Aakhri waypoint ke 200m pass aane par alert karo</label>
+  </div>
+  <div class="info-box">
+    <div class="label">Status</div>
+    <div class="value" id="liveStatus">Band (Off)</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Chali Gayi Doori</div>
+    <div class="value" id="traveledDist" style="color:var(--green);">0.00 km</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Beeta Samay</div>
+    <div class="value" id="elapsedTime">00:00:00</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Abhi Ki Speed</div>
+    <div class="value" id="currentSpeed">-- km/h</div>
+  </div>
+  <div class="info-box">
+    <div class="label">Abhi Ki Location</div>
+    <div class="value" id="currentPlace">--</div>
+  </div>
+  <div style="width:100%;">
+    <div class="label" style="font-size:0.68rem; color:var(--text-dim); margin-bottom:4px;">SPEED GRAPH</div>
+    <canvas id="speedCanvas"></canvas>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>🕘 Trip History (Is session ke liye)</h2>
+  <div class="history-list" id="historyList">
+    <div style="font-size:0.78rem; color:var(--text-dim);">Abhi tak koi trip complete nahi hui.</div>
+  </div>
+</div>
+
+<script>
+  const map = L.map('map').setView([28.6139, 77.2090], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  // ---------- STATE ----------
+  let waypoints = []; // { lat, lng, name, marker }
+  let routeLine = null;
+  let unit = 'km'; // or 'mi'
+  let addingWaypoint = false;
+  let tripHistory = [];
+
+  const KM_TO_MI = 0.621371;
+
+  const distanceValEl = document.getElementById('distanceVal');
+  const timeValEl = document.getElementById('timeVal');
+  const statusMsg = document.getElementById('statusMsg');
+  const modeSelect = document.getElementById('modeSelect');
+  const waypointListEl = document.getElementById('waypointList');
+  const historyListEl = document.getElementById('historyList');
+  const arrivalBanner = document.getElementById('arrivalBanner');
+
+  function setStatus(msg, isError) {
+    statusMsg.textContent = msg;
+    statusMsg.style.color = isError ? 'var(--red)' : 'var(--yellow)';
+    if (msg) setTimeout(() => { if (statusMsg.textContent === msg) statusMsg.textContent = ''; }, 4000);
+  }
+
+  function fmtDist(km) {
+    if (unit === 'mi') return (km * KM_TO_MI).toFixed(2) + ' mi';
+    return km.toFixed(2) + ' km';
+  }
+  function fmtSpeedUnit(kmh) {
+    if (unit === 'mi') return (kmh * KM_TO_MI).toFixed(1) + ' mph';
+    return kmh.toFixed(1) + ' km/h';
+  }
+
+  async function getPlaceName(lat, lng) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`);
+      const data = await res.json();
+      if (data && data.display_name) {
+        const parts = data.display_name.split(',').map(p => p.trim());
+        return parts.slice(0, 3).join(', ');
+      }
+      return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    } catch (e) {
+      return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    }
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  // ---------- WAYPOINTS ----------
+  function renderWaypointList() {
+    if (waypoints.length === 0) {
+      waypointListEl.innerHTML = '<div style="font-size:0.78rem; color:var(--text-dim);">Koi waypoint nahi. "Add Waypoint" dabakar map par click karein.</div>';
+      return;
+    }
+    waypointListEl.innerHTML = '';
+    waypoints.forEach((wp, i) => {
+      const div = document.createElement('div');
+      div.className = 'waypoint-item';
+      const label = i === 0 ? 'Start' : (i === waypoints.length - 1 ? 'End' : 'Stop ' + i);
+      div.innerHTML = `<span class="badge">${label}</span><span class="wp-name">${wp.name}</span>`;
+      const btn = document.createElement('button');
+      btn.className = 'small danger';
+      btn.textContent = '✕';
+      btn.onclick = () => removeWaypoint(i);
+      div.appendChild(btn);
+      waypointListEl.appendChild(div);
+    });
+  }
+
+  function removeWaypoint(index) {
+    map.removeLayer(waypoints[index].marker);
+    waypoints.splice(index, 1);
+    renderWaypointList();
+    updateCalculations();
+  }
+
+  async function addWaypoint(lat, lng) {
+    const idx = waypoints.length;
+    const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+    const wp = { lat, lng, name: 'Location dhoondh rahe hain...', marker };
+    waypoints.push(wp);
+    renderWaypointList();
+
+    marker.on('dragend', async () => {
+      const pos = marker.getLatLng();
+      wp.lat = pos.lat; wp.lng = pos.lng;
+      wp.name = 'Location dhoondh rahe hain...';
+      renderWaypointList();
+      wp.name = await getPlaceName(pos.lat, pos.lng);
+      renderWaypointList();
+      updateCalculations();
+    });
+
+    const name = await getPlaceName(lat, lng);
+    wp.name = name;
+    marker.bindPopup(name);
+    renderWaypointList();
+    updateCalculations();
+  }
+
+  function updateCalculations() {
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    if (waypoints.length < 2) {
+      distanceValEl.textContent = '-- ' + unit;
+      timeValEl.textContent = '--';
+      return;
+    }
+    let total = 0;
+    const latlngs = waypoints.map(w => [w.lat, w.lng]);
+    for (let i = 1; i < waypoints.length; i++) {
+      total += haversineKm(waypoints[i-1].lat, waypoints[i-1].lng, waypoints[i].lat, waypoints[i].lng);
+    }
+    distanceValEl.textContent = fmtDist(total);
+
+    const speed = parseFloat(modeSelect.value);
+    const totalMinutes = (total / speed) * 60;
+    let timeStr = '';
+    if (totalMinutes < 60) timeStr = Math.round(totalMinutes) + ' minute';
+    else {
+      const h = Math.floor(totalMinutes / 60);
+      const m = Math.round(totalMinutes % 60);
+      timeStr = h + ' ghanta ' + (m > 0 ? m + ' minute' : '');
+    }
+    timeValEl.textContent = timeStr;
+
+    routeLine = L.polyline(latlngs, { color: 'var(--green)'.includes('var') ? '#4ade80' : '#4ade80', weight: 3, dashArray: '6,6' }).addTo(map);
+    map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+  }
+
+  modeSelect.addEventListener('change', updateCalculations);
+
+  document.getElementById('addWaypointModeBtn').addEventListener('click', function() {
+    addingWaypoint = true;
+    setStatus('Ab map par click karke waypoint add karein.', false);
+  });
+
+  map.on('click', function(e) {
+    if (!addingWaypoint) {
+      setStatus('Pehle "Add Waypoint" button dabayein, phir map par click karein.', false);
+      return;
+    }
+    addWaypoint(e.latlng.lat, e.latlng.lng);
+    addingWaypoint = false;
+  });
+
+  document.getElementById('clearWaypointsBtn').addEventListener('click', function() {
+    waypoints.forEach(wp => map.removeLayer(wp.marker));
+    waypoints = [];
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    renderWaypointList();
+    updateCalculations();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    waypoints.forEach(wp => map.removeLayer(wp.marker));
+    waypoints = [];
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    renderWaypointList();
+    updateCalculations();
+    stopLiveTracking();
+    traveledKm = 0;
+    livePathPoints = [];
+    speedHistory = [];
+    if (livePath) { map.removeLayer(livePath); livePath = null; }
+    if (liveMarker) { map.removeLayer(liveMarker); liveMarker = null; }
+    traveledDistEl.textContent = '0.00 ' + unit;
+    elapsedTimeEl.textContent = '00:00:00';
+    currentSpeedEl.textContent = '--';
+    currentPlaceEl.textContent = '--';
+    drawSpeedGraph();
+  });
+
+  document.getElementById('useLocationBtn').addEventListener('click', function() {
+    if (!navigator.geolocation) { setStatus('Geolocation supported nahi hai.', true); return; }
+    setStatus('Location fetch ho rahi hai...', false);
+    navigator.geolocation.getCurrentPosition(async function(pos) {
+      const { latitude, longitude } = pos.coords;
+      map.setView([latitude, longitude], 13);
+      await addWaypoint(latitude, longitude);
+    }, function() {
+      setStatus('Location access allow nahi hui.', true);
+    });
+  });
+
+  // ---------- THEME & UNIT ----------
+  document.getElementById('themeToggle').addEventListener('click', function() {
+    document.body.classList.toggle('light');
+    this.textContent = document.body.classList.contains('light') ? '☀️ Theme' : '🌙 Theme';
+  });
+
+  document.getElementById('unitToggle').addEventListener('click', function() {
+    unit = unit === 'km' ? 'mi' : 'km';
+    this.textContent = unit === 'km' ? '📏 KM' : '📏 MI';
+    updateCalculations();
+    traveledDistEl.textContent = fmtDist(traveledKm);
+    drawSpeedGraph();
+  });
+
+  // ---------- GPX EXPORT ----------
+  function buildGpx(points, name) {
+    let gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="DistanceCalculator">\n<trk><name>${name}</name><trkseg>\n`;
+    points.forEach(p => { gpx += `<trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>\n`; });
+    gpx += `</trkseg></trk></gpx>`;
+    return gpx;
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById('exportGpxBtn').addEventListener('click', function() {
+    if (waypoints.length < 2) { setStatus('Pehle kam se kam 2 waypoints add karein.', true); return; }
+    const gpx = buildGpx(waypoints.map(w => [w.lat, w.lng]), 'Waypoint Route');
+    downloadFile(gpx, 'route.gpx', 'application/gpx+xml');
+  });
+
+  document.getElementById('exportLiveGpxBtn').addEventListener('click', function() {
+    if (livePathPoints.length < 2) { setStatus('Abhi koi live track record nahi hua.', true); return; }
+    const gpx = buildGpx(livePathPoints, 'Live Travel Track');
+    downloadFile(gpx, 'live-track.gpx', 'application/gpx+xml');
+  });
+
+  document.getElementById('shareBtn').addEventListener('click', async function() {
+    if (waypoints.length < 2) { setStatus('Pehle kam se kam 2 waypoints add karein.', true); return; }
+    const text = `Route: ${waypoints.map(w => w.name).join(' -> ')}\nTotal Doori: ${distanceValEl.textContent}\nAnumanit Samay: ${timeValEl.textContent}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Mera Route', text }); } catch (e) {}
+    } else {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus('Route details clipboard me copy ho gayi!', false);
+      } catch (e) {
+        setStatus('Share/copy is browser me support nahi hai.', true);
+      }
+    }
+  });
+
+  // ---------- LIVE TRAVEL TRACKING ----------
+  let watchId = null;
+  let isTracking = false;
+  let traveledKm = 0;
+  let lastPoint = null;
+  let lastTime = null;
+  let startTime = null;
+  let timerInterval = null;
+  let liveMarker = null;
+  let livePath = null;
+  let livePathPoints = [];
+  let lastPlaceFetchTime = 0;
+  let speedHistory = []; // km/h values over time
+  let arrivalAlerted = false;
+
+  const liveTrackBtn = document.getElementById('liveTrackBtn');
+  const liveStatusEl = document.getElementById('liveStatus');
+  const traveledDistEl = document.getElementById('traveledDist');
+  const elapsedTimeEl = document.getElementById('elapsedTime');
+  const currentSpeedEl = document.getElementById('currentSpeed');
+  const currentPlaceEl = document.getElementById('currentPlace');
+  const arrivalAlertCheck = document.getElementById('arrivalAlertCheck');
+  const speedCanvas = document.getElementById('speedCanvas');
+
+  arrivalAlertCheck.addEventListener('change', function() {
+    if (this.checked && 'Notification' in window && Notification.permission !== 'granted') {
+      Notification.requestPermission();
+    }
+  });
+
+  function formatElapsed(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600).toString().padStart(2, '0');
+    const m = Math.floor((totalSec % 3600) / 60).toString().padStart(2, '0');
+    const s = Math.floor(totalSec % 60).toString().padStart(2, '0');
+    return `${h}:${m}:${s}`;
+  }
+
+  function drawSpeedGraph() {
+    const ctx = speedCanvas.getContext('2d');
+    const w = speedCanvas.width = speedCanvas.clientWidth;
+    const h = speedCanvas.height = 90;
+    ctx.clearRect(0, 0, w, h);
+    if (speedHistory.length < 2) return;
+    const maxSpeed = Math.max(...speedHistory, 5);
+    ctx.beginPath();
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    speedHistory.forEach((s, i) => {
+      const x = (i / (speedHistory.length - 1)) * w;
+      const y = h - (s / maxSpeed) * (h - 10) - 5;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  function playBeep() {
+    try {
+      const ctxA = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.connect(gain); gain.connect(ctxA.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.2, ctxA.currentTime);
+      osc.start();
+      osc.stop(ctxA.currentTime + 0.3);
+    } catch (e) {}
+  }
+
+  function checkArrival(lat, lng) {
+    if (!arrivalAlertCheck.checked || waypoints.length === 0 || arrivalAlerted) return;
+    const dest = waypoints[waypoints.length - 1];
+    const distKm = haversineKm(lat, lng, dest.lat, dest.lng);
+    if (distKm <= 0.2) {
+      arrivalAlerted = true;
+      arrivalBanner.style.display = 'block';
+      playBeep();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Manzil Pass Hai!', { body: 'Aap apni destination ke 200m ke andar hain.' });
+      }
+      setTimeout(() => { arrivalBanner.style.display = 'none'; }, 8000);
+    }
+  }
+
+  function addToHistory() {
+    const entry = {
+      date: new Date().toLocaleString(),
+      distance: fmtDist(traveledKm),
+      time: formatElapsed(Date.now() - startTime),
+      from: livePathPoints.length ? `${livePathPoints[0][0].toFixed(3)}, ${livePathPoints[0][1].toFixed(3)}` : '--',
+      to: livePathPoints.length ? `${livePathPoints[livePathPoints.length-1][0].toFixed(3)}, ${livePathPoints[livePathPoints.length-1][1].toFixed(3)}` : '--'
+    };
+    tripHistory.unshift(entry);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    if (tripHistory.length === 0) {
+      historyListEl.innerHTML = '<div style="font-size:0.78rem; color:var(--text-dim);">Abhi tak koi trip complete nahi hui.</div>';
+      return;
+    }
+    historyListEl.innerHTML = '';
+    tripHistory.forEach(h => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      div.innerHTML = `<span>📅 ${h.date}</span><span>📏 ${h.distance}</span><span>⏱️ ${h.time}</span>`;
+      historyListEl.appendChild(div);
+    });
+  }
+
+  function startLiveTracking() {
+    if (!navigator.geolocation) { setStatus('Geolocation supported nahi hai.', true); return; }
+    traveledKm = 0; lastPoint = null; lastTime = null; startTime = Date.now();
+    livePathPoints = []; speedHistory = []; arrivalAlerted = false;
+    if (livePath) { map.removeLayer(livePath); livePath = null; }
+    if (liveMarker) { map.removeLayer(liveMarker); liveMarker = null; }
+
+    traveledDistEl.textContent = '0.00 ' + unit;
+    elapsedTimeEl.textContent = '00:00:00';
+    currentSpeedEl.textContent = '--';
+    currentPlaceEl.textContent = 'Location fetch ho rahi hai...';
+    liveStatusEl.textContent = 'Chalu (Tracking...)';
+    liveStatusEl.style.color = 'var(--green)';
+    drawSpeedGraph();
+
+    timerInterval = setInterval(() => { elapsedTimeEl.textContent = formatElapsed(Date.now() - startTime); }, 1000);
+
+    watchId = navigator.geolocation.watchPosition(async function(pos) {
+      const lat = pos.coords.latitude, lng = pos.coords.longitude, now = Date.now();
+      livePathPoints.push([lat, lng]);
+
+      if (!liveMarker) {
+        liveMarker = L.circleMarker([lat, lng], { radius: 8, color: '#4ade80', fillColor: '#4ade80', fillOpacity: 1 }).addTo(map);
+        map.setView([lat, lng], 15);
+      } else liveMarker.setLatLng([lat, lng]);
+
+      let currentSpeedKmh = null;
+      if (lastPoint) {
+        const segmentKm = haversineKm(lastPoint[0], lastPoint[1], lat, lng);
+        if (segmentKm > 0.003) { traveledKm += segmentKm; traveledDistEl.textContent = fmtDist(traveledKm); }
+        if (pos.coords.speed !== null && pos.coords.speed >= 0) currentSpeedKmh = pos.coords.speed * 3.6;
+        else if (lastTime) { const hrs = (now - lastTime) / 3600000; if (hrs > 0) currentSpeedKmh = segmentKm / hrs; }
+        if (currentSpeedKmh !== null) {
+          currentSpeedEl.textContent = fmtSpeedUnit(currentSpeedKmh);
+          speedHistory.push(currentSpeedKmh);
+          if (speedHistory.length > 60) speedHistory.shift();
+          drawSpeedGraph();
+        }
+      }
+      lastPoint = [lat, lng]; lastTime = now;
+
+      if (livePath) map.removeLayer(livePath);
+      livePath = L.polyline(livePathPoints, { color: '#4ade80', weight: 4 }).addTo(map);
+
+      checkArrival(lat, lng);
+
+      if (now - lastPlaceFetchTime > 20000) {
+        lastPlaceFetchTime = now;
+        currentPlaceEl.textContent = await getPlaceName(lat, lng);
+      }
+    }, function(err) { setStatus('Live location error: ' + err.message, true); },
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+
+    isTracking = true;
+    liveTrackBtn.textContent = '⏹️ Live Tracking Band Karein';
+  }
+
+  function stopLiveTracking() {
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (isTracking && startTime) addToHistory();
+    isTracking = false;
+    liveTrackBtn.textContent = '▶️ Live Tracking Shuru Karein';
+    liveStatusEl.textContent = 'Band (Off) - Total: ' + fmtDist(traveledKm);
+    liveStatusEl.style.color = 'var(--yellow)';
+  }
+
+  liveTrackBtn.addEventListener('click', function() {
+    if (!isTracking) startLiveTracking(); else stopLiveTracking();
+  });
+
+  renderWaypointList();
+  renderHistory();
+  drawSpeedGraph();
+</script>
+
+</body>
+</html>  }
   .top-controls {
     display: flex;
     gap: 8px;
